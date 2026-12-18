@@ -162,10 +162,10 @@ len(profile), int(profile["n"].sum())
 :::
 
 ::: notes
-The course's illegal-parking extract from the 311 service requests, already
-joined to ZIP-area census data [@yan2026ch5; @yan2026zcta]. One row was one
-request but now one row is one ZIP area. A share computed from five requests is
-noise, so I keep areas with at least 30 requests and at least 5,000 residents.
+The course's illegal-parking extract from the 311 service requests is joined
+to ZIP-area census data [@yan2026ch5; @yan2026zcta]. Each original row is one
+request. After grouping, each row is one ZIP area. A share based on very few
+requests is noisy, so I keep areas with at least 30 requests and 5,000 residents.
 That leaves 132 areas covering 12,281 of the 13,040 requests, about 94 percent.
 Staten Island keeps only 4 areas, so it says little here. PCA sees only these
 311 columns. The census columns (car ownership, density, income) are held back
@@ -244,7 +244,7 @@ about 90 percent of the variance. With eight columns the idea is the same, just
 in eight dimensions.
 :::
 
-## The recipe in four steps
+## The PCA recipe
 
 1. **Standardize columns to one scale:** subtract each column's mean and divide
    by its standard deviation.
@@ -260,12 +260,12 @@ Share of variance kept by component $j$: $\lambda_j / \sum_r \lambda_r$.
 Full derivation: *ids-book*, Chapter 12, "Principal Component Analysis".
 
 ::: notes
-Scale, covariance, eigen-decompose, project. Loadings are the recipe for each
-new axis; scores are where each ZIP area lands. since our columns mix rates and
-units, shares and hours, so I standardize.
+Scale, calculate covariance, find eigenvectors, and project. Loadings define
+each new axis. Scores give each ZIP area coordinates on those axes. The columns
+combine rates, shares, and hours, so standardization puts them on a common scale.
 :::
 
-## Recipe in Python
+## PCA in Python
 
 ```{python}
 #| echo: true
@@ -284,8 +284,8 @@ pca.explained_variance_ratio_.round(3)
 
 ::: notes
 The first component holds 32 percent of the variance, the second 20 percent,
-then 14 and 12 percent. Eight columns give eight components, The signs of a
-component are arbitrary: a direction and its negative are the same axis.
+then 14 and 12 percent. Eight columns give eight components. Component signs
+are arbitrary: a direction and its negative are the same axis.
 :::
 
 ## How many components? Scree plot
@@ -322,11 +322,11 @@ We can either keep enough components to reach a threshold such as 90 percent, or
 stop where the bars flatten. Here there is one clear leader, then a slow
 decline: it takes six components to reach 90 percent. So I am not using PCA to
 shrink the table. I am using it to find the main pattern, PC1, and I will check
-whether that pattern is real. Eigenvalues: PC1 is 2.6, compared with an average
-of 1 when eight standardized columns share a total variance of 8.
+how stable that direction is under resampling. PC1 has eigenvalue 2.6,
+compared with an average eigenvalue of 1 across eight standardized columns.
 :::
 
-## What is PC1 made of? Loadings
+## Interpreting PC1 loadings
 
 ```{python}
 #| fig-width: 9
@@ -381,8 +381,8 @@ ax.legend(frameon=False, loc="upper left")
 plt.show()
 ```
 
-Manhattan neighbourhoods tend to the left and Queens areas to the right,
-so PC1 found a difference in requests across boroughs.
+In this one-week sample, Manhattan areas tend to have lower PC1 scores and
+Queens areas higher scores. This describes the selected ZIP-area profiles.
 
 ::: notes
 Each dot is one ZIP area. Manhattan sits on the left: daytime sign
@@ -425,7 +425,7 @@ association between areas. It does not say cars cause complaints, and it says
 nothing about individual residents. PC1 also correlates -0.34 with density.
 :::
 
-## In plain numbers
+## Complaint shares by car ownership
 
 ::: {style="font-size: 0.8em;"}
 
@@ -450,7 +450,7 @@ overnight requests rise and double-parking falls.
 ::: notes
 :::
 
-## Does PC1 describe a real pattern?
+## How stable are the components?
 
 ::: {style="font-size: 0.8em;"}
 
@@ -493,7 +493,8 @@ Markdown("\n".join(rows))
 
 - **Resampling test** (500 redraws of the areas): PC1 points the same way
   almost every time (similarity at least 0.93) but PC2 does not (0.60).
-- Hence, PC1 captures a real pattern while PC2 is tentative.
+- PC1 was more stable than PC2 under this resampling check. This does not
+establish that either component represents a population-level pattern.
 :::
 
 ::: notes
@@ -521,7 +522,7 @@ Markdown("\n".join(rows))
 ::: notes
 :::
 
-## Limitations and common mistakes
+## Limitations
 
 ::: {style="font-size: 0.8em;"}
 
@@ -542,7 +543,7 @@ Markdown("\n".join(rows))
 ::: notes
 :::
 
-## Fitting on training data only
+## Applying PCA to held-out rows
 
 ```{python}
 #| echo: true
@@ -561,8 +562,8 @@ int(k), pipe.transform(test).shape
   components that reach 90 percent of the variance in the training areas.
 - **Learning from training data only:** the scaler and PCA study the
   **train** rows. The **test** rows are only transformed.
-- **Using it on new data:** next week's areas go through the same
-  fitted recipe, so they land on the same axes.
+- **Scope:** this random split demonstrates the fit-transform workflow.
+  It does not evaluate performance in a later week or in new areas.
 
 ::: notes
 :::
@@ -573,21 +574,20 @@ int(k), pipe.transform(test).shape
    the main axis turned eight 311 measures into one complaint profile.
 2. **Standardize, then read the loadings.** Without scaling, PCA does not
    capture the complaint mix entirely.
-3. **Comparing PC1 vs PC2:** PC1 (32% of the spread) tracked car ownership (r =
-   0.54) even after resampling. PC2 (20%) is tentative and should not be
-   over-interpreted.
+3. **Comparing PC1 and PC2:** PC1 (32% of variance) was associated with car
+   ownership in this sample (r = 0.54). PC2 (20%) was less stable under the
+   resampling check.
 
 ::: notes
 :::
 
-## Sources and further reading {.smaller}
+## References and further reading {.smaller}
 
-- PCA: [@pearson1901lines; @starmer2017pcamain; @starmer2018pcastep;
-  @visuallyexplained2021pca; @bento2020pca]. Textbooks: [@vanderplas2016python;
-  @hastie2009elements]. Code: scikit-learn [@pedregosa2011scikit].
-- Data: NYPD illegal-parking requests, Sept 6-12, 2026 [@nycopendatand311;
-  @yan2026ch5], joined to `zcta_context.csv` [@yan2026zcta].
-  311 data quality: [@tussey2025principles].
+- PCA methods: [@pearson1901lines]. Introductions: [@starmer2017pcamain;
+  @starmer2018pcastep; @visuallyexplained2021pca; @bento2020pca].
+Textbooks: [@vanderplas2016python; @hastie2009elements].
+- Data: NYPD illegal-parking requests [@nycopendatand311], joined to
+  course ZIP-area context [@yan2026zcta]. Data quality: [@tussey2025principles].
 - Go deeper in *ids-book* Chapter 12 [@yan2026ch12]: digit images, noise
   filtering, t-SNE.
 - All figures are generated by the code in this deck.
